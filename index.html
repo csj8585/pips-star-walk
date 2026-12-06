@@ -1605,7 +1605,7 @@ function drawBee(A,hat,v){
   const m=animalMood(A);cuteEye(9,-44,0.95,m);cuteEye(19,-44.5,1,m);
   blush(4,-36,4.2,2.6);blush(22,-36,3.2,2);
   ctx.strokeStyle=INK;ctx.lineWidth=1.8;ctx.beginPath();ctx.arc(15,-38,3.2,0.2,Math.PI-0.2);ctx.stroke();
-  if(hat){const q=(window.__hp||HATPOS).bee;drawHat(hat,q[0],q[1],q[2],t,q[3]);}
+  if(hat){const q=(window.__hp||HATPOS).bee;drawHat(hat,q[0],q[1],q[2],t,q[3],'bee');}
   ctx.restore();
 }
 function drawButterfly(A,hat,v){
@@ -1629,7 +1629,7 @@ function drawButterfly(A,hat,v){
   const m=animalMood(A);cuteEye(2,-60,0.85,m);cuteEye(11,-60.5,0.9,m);
   blush(-2,-54,3.4,2.2);blush(14,-54,3,2);
   ctx.strokeStyle=INK;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(7.5,-55,2.6,0.2,Math.PI-0.2);ctx.stroke();
-  if(hat)drawHat(hat,4,-68,0.8,t);
+  if(hat)drawHat(hat,4,-68,0.8,t,0,'butterfly');
   ctx.restore();
 }
 function drawDragon(A,hat,v){
@@ -1663,7 +1663,7 @@ function drawDragon(A,hat,v){
   blush(5,-48,4,2.5);blush(22,-46,3.2,2);
   ctx.strokeStyle=INK;ctx.lineWidth=1.7;ctx.beginPath();ctx.arc(28,-46,3.6,0.3,Math.PI-0.6);ctx.stroke();
   soft(()=>rrp(15,-34,8,10,4),R);
-  if(hat)drawHat(hat,10,-68,0.9,t);
+  if(hat)drawHat(hat,10,-68,0.9,t,0,'dragon');
   ctx.restore();
 }
 function drawTrex(A,hat,v){
@@ -1700,7 +1700,7 @@ function drawTrex(A,hat,v){
   ctx.fillStyle=L;ell(47,-89,1.5,1.2);
   blush(30,-84,3.6,2.2);
   ctx.fillStyle=ST;ell(10,-88,3,2.2);ell(6,-82,2.4,1.8);
-  if(hat){const q=(window.__hp||HATPOS).trex;drawHat(hat,q[0],q[1],q[2],t,q[3]);}
+  if(hat){const q=(window.__hp||HATPOS).trex;drawHat(hat,q[0],q[1],q[2],t,q[3],'trex');}
   ctx.restore();
 }
 function drawFrog(A,hat,v){
@@ -1743,7 +1743,7 @@ function drawFrog(A,hat,v){
   if(A.pose==='cheer'){ctx.fillStyle='#ff9fb8';ell(18,-32.5,4,2);}
   ctx.fillStyle='rgba(255,140,165,.55)';ell(4,-38,4,2.4);ell(27,-42,3.2,2);
   ctx.fillStyle=L;ell(28,-46,1.2,0.9);ell(25,-47,1.1,0.8);
-  if(hat)drawHat(hat,8,-68,0.82,t);
+  if(hat)drawHat(hat,8,-68,0.82,t,0,'frog');
   ctx.restore();
 }
 function drawCroc(A,hat,v){
@@ -1780,7 +1780,7 @@ function drawCroc(A,hat,v){
   else cuteEye(29,-42,0.85,m);
   ctx.fillStyle='rgba(255,140,165,.5)';ell(40,-29,3.6,2);
   ctx.fillStyle='rgba(255,255,255,.3)';ell(40,-36,8,2);
-  if(hat)drawHat(hat,27,-53,0.72,t);
+  if(hat)drawHat(hat,27,-53,0.72,t,0,'croc');
   ctx.restore();
 }
 const ANIM={
@@ -1796,7 +1796,8 @@ const ANIM={
 const HATFIT={beanie:{dy:0,s:1},wizard:{dy:-3,s:0.82},tophat:{dy:2},propeller:{dy:4,s:1.05},party:{dy:2},crown:{dy:2},sprout:{dy:0,dx:-7},bunny:{dy:1}};
 function hatItem(id,t){const h=HATS[id];if(!h)return;const o=NEWSTYLE;NEWSTYLE=true;try{silhouette(tt=>h.draw(tt),[t||0],OUTLINE,[-46,-52,46,26]);}finally{NEWSTYLE=o;}}
 const HATPOS={bee:[1,-63,0.9,-0.12],trex:[17,-102,0.85,-0.08]};
-function drawHat(id,x,y,s,t,rot){const h=HATS[id];if(!h)return;const f=HATFIT[id]||{};ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);ctx.scale(s*(f.s||1),s*(f.s||1));ctx.translate(f.dx||0,f.dy||0);hatItem(id,t);ctx.restore();}
+const HATADJ={sprout:{bear:{dx:0},frog:{dx:0,dy:16},croc:{dx:1,dy:1}}};
+function drawHat(id,x,y,s,t,rot,who){const h=HATS[id];if(!h)return;const f=Object.assign({},HATFIT[id]||{},(HATADJ[id]||{})[who]||{});ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);ctx.scale(s*(f.s||1),s*(f.s||1));ctx.translate(f.dx||0,f.dy||0);hatItem(id,t);ctx.restore();}
 function pastelFlower(x,y,r,c){ctx.fillStyle=c;ctx.strokeStyle=sh(c,-0.35);ctx.lineWidth=1;for(let k=0;k<5;k++){const a=k*TAU/5;ctx.beginPath();ctx.ellipse(x+Math.cos(a)*r*0.8,y+Math.sin(a)*r*0.8,r*0.62,r*0.62,0,0,TAU);ctx.fill();ctx.stroke();}ctx.fillStyle='#ffe08a';ell(x,y,r*0.48,r*0.48);}
 
 const HATS={
@@ -3207,7 +3208,7 @@ function drawBearRaw(P,hat,A){
   bearEye(fx-10,-55,mood);
   if(mood==='hurt'){ctx.save();ctx.translate(fx+10,-55.4);ctx.scale(-1,1);bearEye(0,0,mood);ctx.restore();}else bearEye(fx+10,-55.4,mood);
   for(const cx of [fx-15.5,fx+15.5]){const g=ctx.createRadialGradient(cx,-47.5,0,cx,-47.5,5);g.addColorStop(0,'rgba(255,120,145,.8)');g.addColorStop(1,'rgba(255,120,145,0)');ctx.fillStyle=g;ell(cx,-47.5,5,3.6);}
-  if(hat)drawHat(hat,hx,-74,1.06,A.t);
+  if(hat)drawHat(hat,hx,-74,1.06,A.t,0,'bear');
   arm(1);
   if(A.hold)heldStar(A,hx,-114);
   ctx.restore();
