@@ -2473,7 +2473,22 @@ function drawGround(){
   ctx.strokeStyle=th.edge;ctx.lineWidth=5;ctx.beginPath();
   for(let x=x0;x<=x1;x+=12)ctx.lineTo(x,lv.gy(x)+1);
   ctx.stroke();
-  if(th.tile==='grass'){ctx.fillStyle=th.ground;for(let x=Math.floor(camX/14)*14;x<x1;x+=14){const g=lv.gy(x);ctx.beginPath();ctx.moveTo(x-4,g+2);ctx.lineTo(x+1,g-7-hash(x)*4);ctx.lineTo(x+5,g+2);ctx.fill();}}
+  if(th.tile==='grass'){
+    // soft grass tufts: little clumps of curved, tapered blades in a few greens, gently swaying
+    const cols=[th.ground,sh(th.ground,-0.14),sh(th.ground,0.22)];
+    for(let x=Math.floor(camX/11)*11-11;x<x1;x+=11){
+      const h=hash(x*0.71),g=lv.gy(x);if(h<0.22||g>VH+40)continue;
+      const hh=5+h*9,lean=(hash(x+3)-0.5)*6+Math.sin(gameT*2+x*0.05)*1.3;
+      ctx.fillStyle=cols[Math.floor(hash(x+9)*3)];
+      for(const [dx,k] of [[-3.2,0.65],[0,1],[3.4,0.8]]){
+        const bx=x+dx+h*4,tx=bx+lean*k,top=g+1-hh*k;
+        ctx.beginPath();ctx.moveTo(bx-2,g+4);
+        ctx.quadraticCurveTo(bx-1.4+lean*0.35*k,g-hh*k*0.45,tx,top);
+        ctx.quadraticCurveTo(bx+1.4+lean*0.35*k,g-hh*k*0.5,bx+2,g+4);
+        ctx.closePath();ctx.fill();
+      }
+    }
+  }
   if(th.cloudGround){ctx.fillStyle='#ffffff';for(let x=Math.floor(camX/34)*34-34;x<x1;x+=34)ell(x,lv.gy(x)+6,22,13);}
   if(th.deco==='candy'){ctx.fillStyle='#ffffff';for(let x=Math.floor(camX/40)*40;x<x1;x+=40){const g=lv.gy(x);ctx.beginPath();ctx.moveTo(x,g+2);ctx.quadraticCurveTo(x+6,g+18+hash(x)*10,x+12,g+2);ctx.fill();}}
   const i0=Math.floor(camX/85)-1,i1=Math.floor((camX+VW)/85)+1;
