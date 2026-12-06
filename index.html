@@ -1793,10 +1793,10 @@ const ANIM={
 };
 
 /* ================= hats ================= */
-const HATFIT={beanie:{dy:0,s:1},wizard:{dy:-3,s:0.82},tophat:{dy:2},propeller:{dy:4,s:1.05},party:{dy:2},crown:{dy:2},sprout:{dy:2},bunny:{dy:1}};
+const HATFIT={beanie:{dy:0,s:1},wizard:{dy:-3,s:0.82},tophat:{dy:2},propeller:{dy:4,s:1.05},party:{dy:2},crown:{dy:2},sprout:{dy:0,dx:-7},bunny:{dy:1}};
 function hatItem(id,t){const h=HATS[id];if(!h)return;const o=NEWSTYLE;NEWSTYLE=true;try{silhouette(tt=>h.draw(tt),[t||0],OUTLINE,[-46,-52,46,26]);}finally{NEWSTYLE=o;}}
 const HATPOS={bee:[1,-63,0.9,-0.12],trex:[17,-102,0.85,-0.08]};
-function drawHat(id,x,y,s,t,rot){const h=HATS[id];if(!h)return;const f=HATFIT[id]||{};ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);ctx.scale(s*(f.s||1),s*(f.s||1));ctx.translate(0,f.dy||0);hatItem(id,t);ctx.restore();}
+function drawHat(id,x,y,s,t,rot){const h=HATS[id];if(!h)return;const f=HATFIT[id]||{};ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);ctx.scale(s*(f.s||1),s*(f.s||1));ctx.translate(f.dx||0,f.dy||0);hatItem(id,t);ctx.restore();}
 function pastelFlower(x,y,r,c){ctx.fillStyle=c;ctx.strokeStyle=sh(c,-0.35);ctx.lineWidth=1;for(let k=0;k<5;k++){const a=k*TAU/5;ctx.beginPath();ctx.ellipse(x+Math.cos(a)*r*0.8,y+Math.sin(a)*r*0.8,r*0.62,r*0.62,0,0,TAU);ctx.fill();ctx.stroke();}ctx.fillStyle='#ffe08a';ell(x,y,r*0.48,r*0.48);}
 
 const HATS={
