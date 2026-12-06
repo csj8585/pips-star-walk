@@ -213,29 +213,30 @@ function sh(h,a){const k=h+'|'+a;if(_sh[k])return _sh[k];const n=parseInt(h.slic
 // shared art style: soft gradient fill + outline in a deeper shade of the same colour
 let NEWSTYLE=false;
 const isHex=c=>typeof c==='string'&&c[0]==='#'&&c.length===7;
-const SIL={a:document.createElement('canvas'),b:document.createElement('canvas'),depth:0};
-SIL.ac=SIL.a.getContext('2d');SIL.bc=SIL.b.getContext('2d');
+const SIL={depth:0,pool:[]};
+function silPair(d){if(!SIL.pool[d]){const a=document.createElement('canvas'),b=document.createElement('canvas');SIL.pool[d]={a,b,ac:a.getContext('2d'),bc:b.getContext('2d')};}return SIL.pool[d];}
 const OUTLINE='#5e4466';
 function silhouette(fn,args,col,box){
-  if(SIL.depth>0||!ctx.getTransform)return fn.apply(null,args);
+  if(SIL.depth>1||!ctx.getTransform)return fn.apply(null,args);
+  const PR=silPair(SIL.depth);
   const main=ctx,m=main.getTransform(),k=Math.hypot(m.a,m.b)||1,pad=8;
   const bb=box||[-110,-170,110,40];
   const pts=[[bb[0],bb[1]],[bb[2],bb[1]],[bb[0],bb[3]],[bb[2],bb[3]]].map(([x,y])=>[m.a*x+m.c*y+m.e,m.b*x+m.d*y+m.f]);
   const x0=Math.floor(Math.min(...pts.map(q=>q[0])))-pad,y0=Math.floor(Math.min(...pts.map(q=>q[1])))-pad;
   const w=Math.ceil(Math.max(...pts.map(q=>q[0])))+pad-x0,h=Math.ceil(Math.max(...pts.map(q=>q[1])))+pad-y0;
   if(w<=0||h<=0||w>2048||h>2048)return fn.apply(null,args);
-  if(SIL.a.width<w||SIL.a.height<h){SIL.a.width=SIL.b.width=Math.max(w,SIL.a.width);SIL.a.height=SIL.b.height=Math.max(h,SIL.a.height);}
-  const a=SIL.ac,b=SIL.bc;
+  if(PR.a.width<w||PR.a.height<h){PR.a.width=PR.b.width=Math.max(w,PR.a.width);PR.a.height=PR.b.height=Math.max(h,PR.a.height);}
+  const a=PR.ac,b=PR.bc;
   a.setTransform(1,0,0,1,0,0);a.globalAlpha=1;a.globalCompositeOperation='source-over';a.clearRect(0,0,w,h);
   a.setTransform(m.a,m.b,m.c,m.d,m.e-x0,m.f-y0);
-  SIL.depth++;SIL.main=main;ctx=a;
-  try{fn.apply(null,args);}finally{ctx=main;SIL.depth--;a.setTransform(1,0,0,1,0,0);a.globalAlpha=1;}
+  const prevMain=SIL.main;SIL.depth++;SIL.main=main;ctx=a;
+  try{fn.apply(null,args);}finally{ctx=main;SIL.depth--;SIL.main=prevMain;a.setTransform(1,0,0,1,0,0);a.globalAlpha=1;}
   b.setTransform(1,0,0,1,0,0);b.globalAlpha=1;b.globalCompositeOperation='source-over';b.clearRect(0,0,w,h);
-  const r=Math.max(0.7,0.8*k);
-  for(let i=0;i<8;i++){const an=i*TAU/8+0.39;b.drawImage(SIL.a,0,0,w,h,Math.cos(an)*r,Math.sin(an)*r,w,h);}
+  const r=Math.max(0.5,0.45*k);
+  for(let i=0;i<8;i++){const an=i*TAU/8+0.39;b.drawImage(PR.a,0,0,w,h,Math.cos(an)*r,Math.sin(an)*r,w,h);}
   b.globalCompositeOperation='source-in';b.fillStyle=col||OUTLINE;b.fillRect(0,0,w,h);b.globalCompositeOperation='source-over';
   main.save();main.setTransform(1,0,0,1,0,0);
-  main.drawImage(SIL.b,0,0,w,h,x0,y0,w,h);main.drawImage(SIL.a,0,0,w,h,x0,y0,w,h);
+  main.drawImage(PR.b,0,0,w,h,x0,y0,w,h);main.drawImage(PR.a,0,0,w,h,x0,y0,w,h);
   main.restore();
 }
 function dstroke(oc,ow,fc,fw){if(NEWSTYLE){ctx.strokeStyle=fc;ctx.lineWidth=fw+(ow-fw)*0.4;ctx.stroke();}else{ctx.strokeStyle=oc;ctx.lineWidth=ow;ctx.stroke();ctx.strokeStyle=fc;ctx.lineWidth=fw;ctx.stroke();}}
@@ -256,7 +257,7 @@ function trackBuild(build){
 function soft(build,base,o){
   o=o||{};ctx.beginPath();if(NEWSTYLE)trackBuild(build);else build();ctx.lineJoin='round';ctx.lineCap='round';
   if(NEWSTYLE){
-    if(o.line!==false){const lc=o.line||(isHex(base)?sh(base,-0.45):INK);ctx.save();ctx.globalAlpha*=0.32;ctx.strokeStyle=isHex(lc)?sh(lc,0.1):lc;ctx.lineWidth=(o.lw||1.7)*0.75;ctx.stroke();ctx.restore();}
+    /* no inside lines: the one outer outline comes from silhouette() */
     if(isHex(base)&&!o.fill&&_bb.x1>_bb.x0){
       const w=_bb.x1-_bb.x0,h=_bb.y1-_bb.y0,cx=(_bb.x0+_bb.x1)/2,cy=(_bb.y0+_bb.y1)/2,r=Math.max(w,h)/2;
       const g=ctx.createRadialGradient(cx+w*0.16,cy-h*0.24,r*0.06,cx+w*0.04,cy-h*0.05,r*1.15);
@@ -1785,7 +1786,8 @@ const ANIM={
 
 /* ================= hats ================= */
 const HATFIT={beanie:{dy:4,s:1.1},wizard:{dy:3},tophat:{dy:2},propeller:{dy:4,s:1.05},party:{dy:2},crown:{dy:2},sprout:{dy:2},bunny:{dy:1}};
-function drawHat(id,x,y,s,t){const h=HATS[id];if(!h)return;const f=HATFIT[id]||{};ctx.save();ctx.translate(x,y);ctx.scale(s*(f.s||1),s*(f.s||1));ctx.translate(0,f.dy||0);h.draw(t||0);ctx.restore();}
+function hatItem(id,t){const h=HATS[id];if(!h)return;const o=NEWSTYLE;NEWSTYLE=true;try{silhouette(tt=>h.draw(tt),[t||0],OUTLINE,[-46,-52,46,26]);}finally{NEWSTYLE=o;}}
+function drawHat(id,x,y,s,t){const h=HATS[id];if(!h)return;const f=HATFIT[id]||{};ctx.save();ctx.translate(x,y);ctx.scale(s*(f.s||1),s*(f.s||1));ctx.translate(0,f.dy||0);hatItem(id,t);ctx.restore();}
 function pastelFlower(x,y,r,c){ctx.fillStyle=c;ctx.strokeStyle=sh(c,-0.35);ctx.lineWidth=1;for(let k=0;k<5;k++){const a=k*TAU/5;ctx.beginPath();ctx.ellipse(x+Math.cos(a)*r*0.8,y+Math.sin(a)*r*0.8,r*0.62,r*0.62,0,0,TAU);ctx.fill();ctx.stroke();}ctx.fillStyle='#ffe08a';ell(x,y,r*0.48,r*0.48);}
 
 const HATS={
@@ -1795,10 +1797,27 @@ const HATS={
     soft(()=>E(0,-2,3.6,4),'#ffadc6',{line:'#d47b9a',lw:1});soft(()=>E(-9,0,2.6,3),'#a0d8ff',{line:'#6ea9cf',lw:1});soft(()=>E(9,0,2.6,3),'#b5f0d0',{line:'#6fbf9c',lw:1});
     const s=3+2*Math.sin(t*4);ctx.fillStyle='#ffffff';ctx.beginPath();twinkleSub(13,-21,s);ctx.fill();}},
   tiara:{name:'Sparkly tiara',draw(t){
-    soft(()=>{ctx.moveTo(-18,4);ctx.quadraticCurveTo(-10,-6,0,-14);ctx.quadraticCurveTo(10,-6,18,4);ctx.quadraticCurveTo(0,-2,-18,4);ctx.closePath();},'#eee8fb',{x:0,y:-4,r:18,line:'#a99cc9'});
-    soft(()=>heartSub(0,-8,5.5),'#ffadc6',{line:'#d47b9a',lw:1});
-    for(const x of[-10,10]){soft(()=>E(x,-2,2.4,2.4),'#a0d8ff',{line:'#6ea9cf',lw:0.8});}
-    ctx.fillStyle='#ffffff';ctx.beginPath();twinkleSub(-6,-14,2.5+Math.sin(t*5)*1.5);ctx.fill();}},
+    const P='#d9ebf7',L='#5b6f8a';
+    ctx.lineCap='round';ctx.lineJoin='round';
+    // swirly scrolls on each side, curling in toward the middle
+    for(const sd of[-1,1]){ctx.save();ctx.scale(sd,1);
+      for(const [cx,cy,r] of [[14.5,-6,4.4],[7.4,-11,5]]){
+        ctx.beginPath();ctx.arc(cx,cy,r,0.4*Math.PI,-1.05*Math.PI,true);dstroke(L,4.2,P,2.9);
+        soft(()=>E(cx-r+1.3,cy+1.5,1.9,1.9),P,{line:L,lw:0.8});}
+      ctx.restore();}
+    // pointed top jewel
+    soft(()=>{ctx.moveTo(0,-26.5);ctx.bezierCurveTo(4.6,-21.5,4.2,-14.2,0,-14.2);ctx.bezierCurveTo(-4.2,-14.2,-4.6,-21.5,0,-26.5);ctx.closePath();},P,{x:0,y:-20,r:7,line:L,lw:1});
+    soft(()=>{ctx.moveTo(0,-23.5);ctx.bezierCurveTo(2.2,-20.5,2,-16.8,0,-16.8);ctx.bezierCurveTo(-2,-16.8,-2.2,-20.5,0,-23.5);ctx.closePath();},'#f06aa9',{line:false,x:0,y:-20,r:4});
+    // heart frame with a pink gem
+    soft(()=>heartSub(0,-9.5,7.4),P,{x:0,y:-11,r:9,line:L,lw:1});
+    soft(()=>{ctx.moveTo(0,-14.6);ctx.lineTo(3.4,-10.6);ctx.lineTo(0,-4.8);ctx.lineTo(-3.4,-10.6);ctx.closePath();},'#f06aa9',{x:0,y:-10,r:6,line:'#b8407a',lw:0.8});
+    ctx.fillStyle='rgba(255,255,255,.85)';ell(-1,-11.6,0.9,1.5);
+    // curved band with little pearls
+    soft(()=>{ctx.moveTo(-21.5,7.5);ctx.quadraticCurveTo(-12,-3.6,0,-5.4);ctx.quadraticCurveTo(12,-3.6,21.5,7.5);ctx.lineTo(19.6,8.6);ctx.quadraticCurveTo(10,0.6,0,-0.4);ctx.quadraticCurveTo(-10,0.6,-19.6,8.6);ctx.closePath();},P,{x:0,y:-3,r:20,line:L,lw:1});
+    {const q=(a,c,b,t)=>(1-t)*(1-t)*a+2*(1-t)*t*c+t*t*b;ctx.fillStyle='#ffffff';
+     for(const sd of[-1,1])for(const t of[0.3,0.58,0.82,1]){if(sd>0&&t===1)continue;
+       const x=sd*(q(-21.5,-12,0,t)+q(-19.6,-10,0,t))/2*-1,y=(q(7.5,-3.6,-5.4,t)+q(8.6,0.6,-0.4,t))/2;ell(x,y,t===1?1.35:1,t===1?1.35:1);}}
+    ctx.fillStyle='#ffffff';ctx.beginPath();twinkleSub(10,-18,2.4+Math.sin(t*5)*1.4);ctx.fill();}},
   flowers:{name:'Flower crown',draw(t){
     const cols=['#ffadc6','#ffe08a','#cdb4ff','#ffc89a','#a0d8ff'];
     ctx.strokeStyle='#8cc77d';ctx.lineWidth=2.6;ctx.beginPath();ctx.ellipse(0,10,23,14,0,Math.PI*1.05,Math.PI*1.95);ctx.stroke();
@@ -1976,12 +1995,11 @@ function mountTruck(A,layer){
   }
   soft(()=>{rrp(-64,-94+wob,128,38,14);rrp(26,-106+wob,38,20,9);},BODY,{x:-10,y:-96+wob,r:70});
   if(P.d==='flame')flameDecal(-58,-74+wob,1);else boltDecal(-50,-74+wob,1.1);
-  soft(()=>E(62,-91+wob,5,6),'#fff6c4',{line:'#c9b070',lw:1});ctx.fillStyle='rgba(255,246,196,.4)';ell(70,-91+wob,10,8);
+  soft(()=>E(62,-91+wob,5,6),'#fff6c4',{line:'#c9b070',lw:1});
   soft(()=>rrp(52,-62+wob,16,8,4),'#ece8f5',{line:'#a99cc9',lw:1});
   {const fl=1+Math.sin(A.t*31)*0.16+Math.sin(A.t*53)*0.1,lean=-6-(A.mv||0)*10;
    ctx.save();ctx.translate(-56.5,-113+wob);
    const fz=(h,w,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(-w,1);ctx.quadraticCurveTo(-w*1.2,-h*0.45,lean*(h/26),-h);ctx.quadraticCurveTo(w*1.3,-h*0.5,w,1);ctx.closePath();ctx.fill();};
-   ctx.fillStyle='rgba(255,176,58,.25)';ell(lean*0.4,-16,17,21);
    fz(36*fl,8.5,'#ff8a3a');fz(26*fl,6,'#ffb03a');fz(15*fl,3.6,'#ffe08a');ctx.restore();}
   soft(()=>rrp(-60,-114+wob,7,22,3.5),'#ece8f5',{line:'#a99cc9',lw:1});
   ctx.fillStyle='rgba(255,255,255,.4)';rr(-56,-90+wob,100,5,2.5);ctx.fill();
@@ -2771,7 +2789,7 @@ function drawGifts(){
     if(g.opened&&!g.landed){
       const h=giftHatPos(g);
       ctx.fillStyle='rgba(255,240,170,.45)';ell(h.x,h.y-10,30*h.s,30*h.s);
-      ctx.save();ctx.translate(h.x,h.y);ctx.scale(h.spin*h.s,h.s);HATS[g.id].draw(gameT);ctx.restore();
+      ctx.save();ctx.translate(h.x,h.y);ctx.scale(h.spin*h.s,h.s);hatItem(g.id,gameT);ctx.restore();
     }
     if(g.t>1.8&&g.t<3.6){const a=clamp(Math.min((g.t-1.8)*4,(3.6-g.t)*4),0,1);ctx.globalAlpha=a;txt(HATS[g.id].name,g.bx,gy-190,20,'#ffffff',UI);ctx.globalAlpha=1;}
   }
@@ -3109,7 +3127,7 @@ function drawBearRaw(P,hat,A){
     g.addColorStop(0,c[0]);g.addColorStop(.5,c[1]);g.addColorStop(1,c[2]);return g;};
   const tan=(x,y,rx,ry)=>{ctx.fillStyle=grad(x,y,rx,ry,T);ell(x,y,rx,ry);};
   const oval=(x,y,rx,ry,c,rot)=>{ctx.beginPath();ctx.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),rot||0,0,TAU);
-    ctx.lineJoin='round';ctx.save();ctx.globalAlpha*=0.32;ctx.strokeStyle=OL;ctx.lineWidth=LW;ctx.stroke();ctx.restore();ctx.fillStyle=grad(x,y,rx,ry,c);ctx.fill();};
+    ctx.fillStyle=grad(x,y,rx,ry,c);ctx.fill();};
   // arms swing opposite to the legs on the same side
   const arm=i=>{
     const air=!A.ground&&!A.sit&&!cheer&&!hurt,sx=i?(air?8:0):-5,sy=-27+bob;let a,len=10;
@@ -3220,7 +3238,7 @@ window.__pip={
   tp(x,dx){for(const p of activeP()){p.x=x+p.id*(dx===undefined?60:dx);p.y=lv.gy(p.x)-40;}camX=clamp(x-VW*0.4,0,Math.max(0,lv.L-VW));},
   hat(i,h){players[i].hat=h;},
   kill(){const b=lv.boss;if(b){if(b.state==='intro')b.state='idle';b.hp=1;b.hurtT=0;hitBoss(b,players[0]);}},
-  bossState(s){if(lv.boss){lv.boss.state=s;lv.boss.st=0;}},bx(x){if(lv.boss)lv.boss.x=x;},bossObj(){return lv.boss;},portrait2(w,pose,c){const o=ctx;ctx=c.getContext('2d');ctx.setTransform(2.4,0,0,2.4,c.width*0.45,c.height*0.88);try{drawFox(PAL[0],null,{t:1.3,walk:w,mv:1,ground:pose!=='jump',pose,blink:false});}finally{ctx=o;}},
+  bossState(s){if(lv.boss){lv.boss.state=s;lv.boss.st=0;}},bx(x){if(lv.boss)lv.boss.x=x;},bossObj(){return lv.boss;},bearHat(id,c){const o=ctx;ctx=c.getContext('2d');ctx.setTransform(2.4,0,0,2.4,c.width*0.45,c.height*0.92);try{drawFox(PAL[0],id,{t:1.3,walk:0,mv:0,ground:true,pose:'run',blink:false});}finally{ctx=o;}},hatPortrait(id,c){const o=ctx;ctx=c.getContext('2d');ctx.setTransform(7,0,0,7,c.width/2,c.height*0.72);const prev=NEWSTYLE;NEWSTYLE=true;try{HATS[id].draw(1);}finally{NEWSTYLE=prev;ctx=o;}},portrait2(w,pose,c){const o=ctx;ctx=c.getContext('2d');ctx.setTransform(2.4,0,0,2.4,c.width*0.45,c.height*0.88);try{drawFox(PAL[0],null,{t:1.3,walk:w,mv:1,ground:pose!=='jump',pose,blink:false});}finally{ctx=o;}},
   moons(n){moonTotal=n;},ns(){return{HATS,ANIM,drawFox,PAL,ctx,cv};},dev(){toggleDev();},devPick(r,c){devR=r;devC=c;devDo(devSections()[r].items[c]);},get pits(){return lv.pits.map(q=>[Math.round(q.x),Math.round(q.w)]);},ledges(){return lv.obs.filter(o=>o.type==='ledge').map(o=>Math.round(o.x));},
   tpObs(i){const o=lv.obs.filter(o=>o.type==='tall')[i]||lv.obs[0];this.tp(o.x-260,70);return o.x;},
   tpEn(i){const e=lv.enemies[i];this.tp(e.x-260,70);return e.type;},
