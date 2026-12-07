@@ -1,4 +1,4 @@
-<title>Pip's Star Walk Shiny v1.2</title>
+<title>Pip's Star Walk Shiny v1.1</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
@@ -475,10 +475,15 @@ function rumble(ms,s,who){
 /* ================= developer menu ================= */
 // a grid of tiny tiles: bosses, power-ups, rides, extras and a hat row for each player
 const BOSS_SHORT=['Cloud','Toad','Hedgehog','Crab','Owl','Jelly','Tiger'];
+const THEME_SHORT=['Meadow','Beach','Candy','Snow','Woods','Grove','Desert','Clouds'];
+const LEVEL_COUNT=(FINAL_BOSS+1)*3;
+function LEVEL_ITEMS(){const o=[];for(let n=0;n<LEVEL_COUNT;n++){const boss=isBossLevel(n),ni=n-Math.floor((n+1)/3);
+  o.push({ic:'level',k:n,boss,ti:ni%THEMES.length,label:boss?BOSS_SHORT[Math.min(bossIndex(n),FINAL_BOSS)]:THEME_SHORT[ni%THEMES.length],act:'level'});}return o;}
 function devSections(){
   const hats=[null].concat(Object.keys(HATS));
   return[
-    {title:'Bosses',items:BOSSNAMES.map((n,i)=>({ic:'boss',k:i,label:BOSS_SHORT[i],act:'boss'})).concat([{ic:'party',label:'Party',act:'party'},{ic:'close',label:'Close',act:'close'}])},
+    {title:'Levels',items:LEVEL_ITEMS().slice(0,11)},
+    {title:'',items:LEVEL_ITEMS().slice(11).concat([{ic:'party',label:'Party',act:'party'},{ic:'close',label:'Close',act:'close'}])},
     {title:'Power-ups (everyone)',items:TF.map(k=>({ic:'anim',k,label:k==='trex'?'T-Rex':k[0].toUpperCase()+k.slice(1),act:'tf'}))},
     {title:'Rides (everyone)',items:RIDES.map(k=>({ic:'anim',k,label:k[0].toUpperCase()+k.slice(1),act:'ride'})).concat([
       {ic:'water',label:'Water gun',act:'water'},{ic:'moon',label:'Moon power',act:'moon'},{ic:'sun',label:'Sun power',act:'sun'},{ic:'stop',label:'Stop all',act:'stop'}])},
@@ -501,6 +506,7 @@ function devDo(it){
   if(it.act==='who'){devHatP=it.p;return;}
   if(it.act==='hat'){const p=players[devHatP];p.hat=it.k;if(it.k&&!p.hats.includes(it.k))p.hats.push(it.k);return;}
   devOpen=false;paused=false;
+  if(it.act==='level'){if(!players[0].active&&!players[1].active)players[0].active=true;startLevel(it.k);state='play';fade=0;fadeDir=-1;return;}
   if(it.act==='boss'){if(!players[0].active&&!players[1].active)players[0].active=true;startLevel((it.k+1)*3-1);state='play';fade=0;fadeDir=-1;return;}
   if(it.act==='party'){if(!players[0].active&&!players[1].active)players[0].active=true;state='ending';endT=0;endBeat=0;parts=[];fade=0;fadeDir=-1;return;}
   devEnsurePlay();
@@ -527,7 +533,7 @@ function devKey(e){
 }
 function devLayout(){
   const S=devSections(),maxN=Math.max(...S.map(s=>s.items.length));
-  const cw=Math.min(62,(VW-32)/maxN),ch=Math.min(56,cw*0.92),gap=16;
+  const gap=15,cw=Math.min(62,(VW-32)/maxN),ch=Math.max(30,Math.min(56,cw*0.92,(VH+yOff-140)/S.length-gap));
   const H=S.length*(ch+gap)+20,top=-yOff+Math.max(46,(VH+yOff-H-86)/2+34);
   const cells=[];
   S.forEach((sec,r)=>{const y=top+r*(ch+gap)+gap;const x0=VW/2-maxN*cw/2;
@@ -557,6 +563,17 @@ function devIcon(it,x,y,r){
     ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.clip();ctx.fillStyle='#ece6ff';ctx.fillRect(x-r,y-r,r*2,r*2);
     const k=it.k,s=r*(k===6?0.0085:k===2||k===3?0.016:k===0?0.0125:0.014),fake={kind:k,phase:1,state:'party',t:gameT+k,face:1,done:true,hurtT:0,land:0,x:0,y:k===0?-50:k===4?-48:0,vx:0};
     ctx.translate(x,y+r*(k===0||k===4?0.25:0.95));ctx.scale(s,s);drawBossArt(fake);
+  }else if(it.ic==='level'){
+    const th=it.boss?BOSS_THEME:THEMES[it.ti],g=ctx.createLinearGradient(0,y-r,0,y+r);g.addColorStop(0,th.sky[0]);g.addColorStop(1,th.sky[1]);
+    ctx.fillStyle=g;ell(x,y,r,r);ctx.fillStyle=th.ground;ctx.beginPath();ctx.ellipse(x,y+r*0.75,r*0.95,r*0.45,0,Math.PI,0);ctx.fill();
+    if(it.boss){
+      const k=Math.min(bossIndex(it.k),FINAL_BOSS),bs=r*(k===6?0.0085:k===2||k===3?0.016:k===0?0.0125:0.014),fake={kind:k,phase:1,state:'party',t:gameT+k,face:1,done:true,hurtT:0,land:0,x:0,y:k===0?-50:k===4?-48:0,vx:0};
+      ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.clip();ctx.translate(x,y+r*(k===0||k===4?0.25:0.95));ctx.scale(bs,bs);drawBossArt(fake);ctx.restore();
+      // crown badge = boss level
+      const cx=x+r*0.78,cy=y-r*0.78,cr=r*0.42;ctx.fillStyle='#ff6f91';ell(cx,cy,cr,cr);ctx.strokeStyle='#ffffff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(cx,cy,cr,0,TAU);ctx.stroke();
+      ctx.fillStyle='#ffe08a';ctx.beginPath();ctx.moveTo(cx-cr*0.6,cy+cr*0.35);ctx.lineTo(cx-cr*0.6,cy-cr*0.3);ctx.lineTo(cx-cr*0.3,cy);ctx.lineTo(cx,cy-cr*0.5);ctx.lineTo(cx+cr*0.3,cy);ctx.lineTo(cx+cr*0.6,cy-cr*0.3);ctx.lineTo(cx+cr*0.6,cy+cr*0.35);ctx.closePath();ctx.fill();
+      const nx=x-r*0.78,ny=y-r*0.78;ctx.fillStyle='#5b4a7a';ell(nx,ny,cr,cr);txt(String(it.k+1),nx,ny+1,cr*1.15,'#ffffff');
+    }else txt(String(it.k+1),x,y+1,r*1.05,'#ffffff','#5b4a7a');
   }else if(it.ic==='anim'){ctx.fillStyle='#eef6ff';ell(x,y,r,r);iconBubble(it.k,x,y,r+3);}
   else if(it.ic==='hat'){ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.clip();ctx.fillStyle='#fff4fa';ctx.fillRect(x-r,y-r,r*2,r*2);if(it.k)drawHat(it.k,x,y+(it.k==='wizard'||it.k==='party'?10:7),it.k==='wizard'||it.k==='party'?0.55:0.68,gameT);else{ctx.strokeStyle='#c9bfdc';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y,r*0.5,0,TAU);ctx.moveTo(x-r*0.35,y+r*0.35);ctx.lineTo(x+r*0.35,y-r*0.35);ctx.stroke();}}
   else if(it.ic==='who'){const P=PAL[it.p];soft(()=>E(x,y,r*0.95,r*0.95),P.fur,{line:P.line});txt(P.name[0],x,y+1,r*1.1,'#ffffff',P.line);}
@@ -574,7 +591,7 @@ function drawDev(){
   txt('Developer mode',VW/2,Lo.top-12,22,'#ffffff',UI);
   Lo.S.forEach((sec,r)=>{if(sec.title)txt(sec.title,x0+2,Lo.top+r*(Lo.ch+Lo.gap)+Lo.gap-7,11,'#d9ccff',null,'left');});
   for(const q of Lo.cells){
-    const sel=q.r===devR&&q.c===devC,on=q.it.act==='who'?devHatP===q.it.p:q.it.act==='hat'?players[devHatP].hat===q.it.k:q.it.act==='tf'?fx.tf===q.it.k:q.it.act==='ride'?fx.ride===q.it.k:false;
+    const sel=q.r===devR&&q.c===devC,on=q.it.act==='who'?devHatP===q.it.p:q.it.act==='hat'?players[devHatP].hat===q.it.k:q.it.act==='tf'?fx.tf===q.it.k:q.it.act==='ride'?fx.ride===q.it.k:q.it.act==='level'?(state==='play'&&levelNum===q.it.k):false;
     ctx.fillStyle=sel?'#ffe08a':on?'#c9f2dc':'rgba(255,255,255,.92)';rr(q.x,q.y,q.w,q.h,10);ctx.fill();
     if(sel){ctx.strokeStyle='#ffffff';ctx.lineWidth=2.5;rr(q.x,q.y,q.w,q.h,10);ctx.stroke();}
     const r=Math.min(q.w,q.h)*0.3;
@@ -726,11 +743,14 @@ function makeLevel(n){
   const want=r()<0.5?2:1;moonSpots.sort(()=>r()-0.5);
   for(const m of moonSpots){if(lvl.moons.length>=want)break;if(m.x>L-330-900)continue;if(lvl.moons.some(q=>Math.abs(q.x-m.x)<2500))continue;lvl.moons.push({x:m.x,y:m.y,got:false,ph:r()*6});}
   for(const m of lvl.moons)for(let i=stars.length-1;i>=0;i--)if(Math.hypot(stars[i].x-m.x,stars[i].y-m.y)<130)stars.splice(i,1);
-  {let bi=-1,bd=1e9;stars.forEach((q,i)=>{if(lvl.moons.some(m=>Math.abs(m.x-q.x)<450))return;if(pups.some(u=>Math.abs(u.x-q.x)<260)||friends.some(f=>Math.abs(f.x-q.x)<220))return;const d=Math.abs(q.x-L*0.5);if(d<bd){bd=d;bi=i;}});
-   if(bi>=0){const q=stars.splice(bi,1)[0];
-     // sun power floats higher than the star row, with a clear space around it
-     const sy=Math.max(q.y-75,gy(q.x)-235);lvl.suns.push({x:q.x,y:sy,got:false,ph:0});
-     for(let i=stars.length-1;i>=0;i--)if(Math.hypot(stars[i].x-q.x,stars[i].y-sy)<125)stars.splice(i,1);}}
+  // sun power: up high like the moon power, on a high spot no moon is using (or its own little cloud)
+  {const cand=moonSpots.filter(m=>m.x>500&&m.x<L-330-600&&!lvl.moons.some(q=>Math.abs(q.x-m.x)<900)&&!pups.some(u=>Math.abs(u.x-m.x)<260)&&!friends.some(f=>Math.abs(f.x-m.x)<220));
+   cand.sort((a,b)=>Math.abs(a.x-L*0.5)-Math.abs(b.x-L*0.5));
+   let sp=cand[0];
+   if(!sp){const x=L*0.5,py=gy(x)-165;plats.push({x:x-85,y:py,w:170,bx:x-85,by:py,dx:0,dy:0});
+     for(let i=stars.length-1;i>=0;i--)if(Math.abs(stars[i].x-x)<110&&Math.abs(stars[i].y-py)<70)stars.splice(i,1);sp={x,y:py-130};}
+   lvl.suns.push({x:sp.x,y:sp.y,got:false,ph:0});
+   for(let i=stars.length-1;i>=0;i--)if(Math.hypot(stars[i].x-sp.x,stars[i].y-sp.y)<130)stars.splice(i,1);}
   return lvl;
 }
 function makeBossLevel(n){
